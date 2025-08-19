@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Guardianes de la Sierra 🌱</title>
+<style>
+  body { font-family: sans-serif; margin: 20px; text-align: center; }
+  canvas { border: 1px solid #aaa; border-radius: 10px; background: #e8f6ff; display: block; margin: auto; }
+</style>
+</head>
+<body>
+  <h1>Guardianes de la Sierra 🌱</h1>
+  <button id="btnBle">Conectar Bluetooth</button>
+  <button id="btnUsb">Conectar USB</button>
+  <button id="startBtn">Iniciar / Pausa</button>
+  <p>Puntos: <span id="score">0</span> | Nivel: <span id="level">1</span></p>
+  <canvas id="canvas" width="540" height="360"></canvas>
+
+<script>
+const cv=document.getElementById("canvas"),ctx=cv.getContext("2d");
+const player={x:270,y:330,w:60,h:15,dir:0,speed:4};let items=[],score=0,level=1,last=0,spawn=1000,acc=0,running=false;
+function drawPlayer(){ctx.fillStyle="#2d6a4f";ctx.fillRect(player.x-player.w/2,player.y-player.h/2,player.w,player.h);}
+function drawItem(it){ctx.fillStyle=it.type==="semilla"?"#4caf50":it.type==="gota"?"#3ea1ff":"#808080";ctx.beginPath();ctx.arc(it.x,it.y,it.r,0,Math.PI*2);ctx.fill();}
+function update(dt){player.x+=player.dir*player.speed;if(player.x<player.w/2)player.x=player.w/2;if(player.x>cv.width-player.w/2)player.x=cv.width-player.w/2;acc+=dt;if(acc>spawn){acc=0;spawnItem();}
+for(let i=items.length-1;i>=0;i--){const it=items[i];it.y+=it.vy;if(it.y>cv.height){items.splice(i,1);continue;}
+if(it.x>player.x-player.w/2&&it.x<player.x+player.w/2&&it.y>player.y-10){score+=(it.type==="plastico"?-1:1);items.splice(i,1);if(score>0&&score%5===0){level++;spawn=Math.max(300,spawn-100);} } } 
+document.getElementById("score").textContent=score;document.getElementById("level").textContent=level;}
+function render(){ctx.fillStyle="#cfefff";ctx.fillRect(0,0,cv.width,cv.height);drawPlayer();items.forEach(drawItem);}
+function loop(ts){if(!running){render();return requestAnimationFrame(loop);}const dt=ts-last;last=ts;update(dt);render();requestAnimationFrame(loop);}requestAnimationFrame(loop);
+function spawnItem(){const r=8+Math.random()*6;items.push({x:r+Math.random()*(cv.width-2*r),y:-r,r,vy:1+Math.random()*2,type:["semilla","gota","plastico"][Math.floor(Math.random()*3)]});}
+document.getElementById("startBtn").onclick=()=>{running=!running;last=performance.now();}
+window.onkeydown=e=>{if(e.key==="ArrowLeft")player.dir=-1;if(e.key==="ArrowRight")player.dir=1;if(e.code==="Space")running=!running;}
+window.onkeyup=e=>{if(e.key==="ArrowLeft"&&player.dir==-1)player.dir=0;if(e.key==="ArrowRight"&&player.dir==1)player.dir=0;}
+function handleChar(ch){if(ch==="L")player.dir=-1;else if(ch==="R")player.dir=1;else if(ch==="S")player.dir=0;}
+document.getElementById("btnUsb").onclick=async()=>{try{const port=await navigator.serial.requestPort();await port.open({baudRate:115200});
+const reader=port.readable.getReader();for(;;){const {value,done}=await reader.read();if(done)break;if(value){for(const ch of new TextDecoder().decode(value))handleChar(ch);}}}catch(e){alert("Error USB: "+e);}}
+document.getElementById("btnBle").onclick=async()=>{try{const UART="6e400001-b5a3-f393-e0a9-e50e24dcca9e",TX="6e400003-b5a3-f393-e0a9-e50e24dcca9e";
+const dev=await navigator.bluetooth.requestDevice({filters:[{namePrefix:"BBC micro:bit"}],optionalServices:[UART]});
+const srv=await dev.gatt.connect();const svc=await srv.getPrimaryService(UART);const tx=await svc.getCharacteristic(TX);await tx.startNotifications();
+tx.oncharacteristicvaluechanged=e=>{for(const ch of new TextDecoder().decode(e.target.value))handleChar(ch);};}catch(e){alert("Error BLE: "+e);}}
+</script>
+</body>
+</html>

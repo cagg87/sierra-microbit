@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<title>Prueba micro:bit L/R/S</title>
+<body style="font-family:Arial,sans-serif;margin:20px">
+<h2>Prueba de conexión micro:bit</h2>
+<p>Conecta y verifica que llegan letras: <b>L</b>, <b>R</b>, <b>S</b></p>
+<button id="usb">Conectar USB</button>
+<button id="ble">Conectar Bluetooth</button>
+<pre id="log" style="border:1px solid #ccc;padding:10px;border-radius:8px;height:200px;overflow:auto"></pre>
+<script>
+const logEl=document.getElementById('log');function log(t){logEl.textContent+=t;logEl.scrollTop=logEl.scrollHeight;}
+function handleChar(ch){if('LRS'.includes(ch))log(ch);}
+document.getElementById('usb').onclick=async()=>{try{const port=await navigator.serial.requestPort();await port.open({baudRate:115200});
+const r=port.readable.getReader();log('USB conectado\n');for(;;){const {value,done}=await r.read();if(done)break;if(value){for(const ch of new TextDecoder().decode(value))handleChar(ch);}}}catch(e){log('Error USB: '+e+'\n');}};
+document.getElementById('ble').onclick=async()=>{try{const UART='6e400001-b5a3-f393-e0a9-e50e24dcca9e',TX='6e400003-b5a3-f393-e0a9-e50e24dcca9e';
+const dev=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'BBC micro:bit'}],optionalServices:[UART]});
+const srv=await dev.gatt.connect();const svc=await srv.getPrimaryService(UART);const tx=await svc.getCharacteristic(TX);await tx.startNotifications();log('BLE conectado\n');
+tx.addEventListener('characteristicvaluechanged',e=>{for(const ch of new TextDecoder().decode(e.target.value))handleChar(ch);});}catch(e){log('Error BLE: '+e+'\n');}};
+</script>
+</body>
+</html>
